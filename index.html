@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1onN日程調整 UI比較プロトタイプ</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: #f5f7fa;
+    color: #1f2937;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  header {
+    background: white;
+    padding: 20px 24px;
+    border-bottom: 1px solid #e5e7eb;
+  }
+  header h1 { font-size: 20px; margin-bottom: 4px; font-weight: 600; }
+  header .subtitle { color: #6b7280; font-size: 13px; }
+
+  .controls {
+    background: white;
+    padding: 12px 24px;
+    border-bottom: 1px solid #e5e7eb;
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+  .controls .group { display: flex; gap: 8px; align-items: center; }
+  .controls label { color: #6b7280; }
+  .controls select, .controls button {
+    padding: 6px 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background: white;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .controls button.reset { color: #dc2626; border-color: #fecaca; }
+  .controls button.reset:hover { background: #fef2f2; }
+  .controls .progress {
+    margin-left: auto;
+    color: #6b7280;
+  }
+  .controls .progress strong { color: #1f2937; font-weight: 600; }
+
+  .legend {
+    background: white;
+    padding: 8px 24px;
+    border-bottom: 1px solid #e5e7eb;
+    display: flex;
+    gap: 16px;
+    font-size: 12px;
+    color: #6b7280;
+    flex-wrap: wrap;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend-dot {
+    width: 14px; height: 14px; border-radius: 3px;
+    display: inline-block;
+  }
+  .dot-ok { background: #10b981; }
+  .dot-maybe { background: #f59e0b; }
+  .dot-ng { background: #ef4444; }
+  .dot-unanswered { background: #e5e7eb; }
+
+  .tabs {
+    background: white;
+    padding: 0 24px;
+    border-bottom: 1px solid #e5e7eb;
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+  }
+  .tab {
+    padding: 14px 20px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 14px;
+    color: #6b7280;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    white-space: nowrap;
+    font-family: inherit;
+    font-weight: 500;
+  }
+  .tab:hover { color: #1f2937; }
+  .tab.active {
+    color: #2563eb;
+    border-bottom-color: #2563eb;
+  }
+
+  .view-container { padding: 24px; max-width: 1400px; margin: 0 auto; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .view-note {
+    background: #eff6ff;
+    border-left: 3px solid #3b82f6;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    color: #1e40af;
+    border-radius: 0 6px 6px 0;
+  }
+
+  /* ===== CALENDAR VIEW ===== */
+  .cal-wrapper {
+    background: white;
+    border-radius: 8px;
+    border: 1px solid #e5e7eb;
+    overflow: hidden;
+  }
+  .cal-month-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid #e5e7eb;
+    font-weight: 600;
+    font-size: 15px;
+  }
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+  }
+  .cal-dow {
+    padding: 10px;
+    text-align: center;
+    font-size: 12px;
+    color: #6b7280;
+    border-bottom: 1px solid #e5e7eb;
+    background: #f9fafb;
+  }
+  .cal-dow.sat { color: #2563eb; }
+  .cal-dow.sun { color: #dc2626; }
+  .cal-day {
+    aspect-ratio: 1;
+    border-right: 1px solid #f3f4f6;
+    border-bottom: 1px solid #f3f4f6;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    min-height: 80px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .cal-day:hover.has-slots { background: #f9fafb; }
+  .cal-day.disabled { background: #fafafa; cursor: default; color: #d1d5db; }
+  .cal-day-num { font-size: 12px; color: #6b7280; }
+  .cal-day-num.sat { color: #2563eb; }
+  .cal-day-num.sun { color: #dc2626; }
+  .cal-day-slots {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 4px;
+    flex: 1;
+  }
+  .cal-slot-mini {
+    height: 6px;
+    border-radius: 2px;
+    background: #e5e7eb;
+  }
+  .cal-slot-mini.ok { background: #10b981; }
+  .cal-slot-mini.maybe { background: #f59e0b; }
+  .cal-slot-mini.ng { background: #ef4444; }
+
+  /* Modal for calendar day */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.4);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 20px;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal {
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    max-width: 400px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  .modal-title {
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 16px;
+  }
+  .modal-slot {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid #f3f4f6;
+  }
+  .modal-slot-time {
+    flex: 1;
+    font-size: 14px;
+  }
+  .modal-close {
+    margin-top: 20px;
+    padding: 10px 20px;
+    border: none;
+    background: #2563eb;
+    color: white;
+    border-radius: 6px;
+    cursor: pointer;
+    width: 100%;
+    font-family: inherit;
+    font-size: 14px;
+  }
+
+  /* ===== GRID VIEW (調整君風) ===== */
+  .grid-wrapper {
+    background: white;
+    border-radius: 8px;
+    border: 1px solid #e5e7eb;
+    overflow: auto;
+  }
+  .grid-table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 13px;
+  }
+  .grid-table th, .grid-table td {
+    border: 1px solid #f3f4f6;
+    padding: 0;
+    text-align: center;
+    height: 36px;
+  }
+  .grid-table thead th {
+    background: #f9fafb;
+    padding: 8px 12px;
+    font-weight: 500;
+    color: #6b7280;
+    font-size: 12px;
+    position: sticky;
+    top: 0;
+  }
+  .grid-date-cell {
+    background: #f9fafb;
+    padding: 8px 12px !important;
+    font-weight: 500;
+    text-align: left;
+    white-space: nowrap;
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+  .grid-date-cell.sat { color: #2563eb; }
+  .grid-date-cell.sun { color: #dc2626; }
+  .grid-cell-btn {
+    width: 100%;
+    height: 36px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 16px;
+    font-family: inherit;
+    transition: background 0.1s;
+  }
+  .grid-cell-btn:hover { background: #f9fafb; }
+  .grid-cell-btn.ok { background: #d1fae5; color: #047857; }
+  .grid-cell-btn.maybe { background: #fef3c7; color: #b45309; }
+  .grid-cell-btn.ng { background: #fee2e2; color: #b91c1c; }
+
+  /* ===== LIST VIEW ===== */
+  .list-quick-actions {
+    background: white;
+    padding: 12px 16px;
+    border-radius: 8px;
+    border: 1px solid #e5e7eb;
+    margin-bottom: 12px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .list-quick-actions button {
+    padding: 8px 14px;
+    border: 1px solid #d1d5db;
+    background: white;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-family: inherit;
+  }
+  .list-quick-actions button:hover { background: #f9fafb; }
+
+  .list-week {
+    background: white;
+    border-radius: 8px;
+    border: 1px solid #e5e7eb;
+    margin-bottom: 12px;
+    overflow: hidden;
+  }
+  .list-week-header {
+    padding: 10px 16px;
+    background: #f9fafb;
+    border-bottom: 1px solid #e5e7eb;
+    font-size: 13px;
+    font-weight: 500;
+    color: #6b7280;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .list-week-summary {
+    font-size: 12px;
+    color: #9ca3af;
+    font-weight: normal;
+  }
+  .list-item {
+    display: flex;
+    align-items: center;
+    padding: 10px 16px;
+    border-bottom: 1px solid #f3f4f6;
+    gap: 12px;
+  }
+  .list-item:last-child { border-bottom: none; }
+  .list-item-date {
+    font-size: 14px;
+    font-weight: 500;
+    min-width: 110px;
+  }
+  .list-item-date.sat { color: #2563eb; }
+  .list-item-date.sun { color: #dc2626; }
+  .list-item-time {
+    font-size: 14px;
+    color: #6b7280;
+    flex: 1;
+  }
+  .list-item-buttons {
+    display: flex;
+    gap: 4px;
+  }
+  .list-item-buttons button {
+    width: 36px;
+    height: 36px;
+    border: 1px solid #d1d5db;
+    background: white;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 16px;
+    font-family: inherit;
+  }
+  .list-item-buttons button.active.ok { background: #10b981; color: white; border-color: #10b981; }
+  .list-item-buttons button.active.maybe { background: #f59e0b; color: white; border-color: #f59e0b; }
+  .list-item-buttons button.active.ng { background: #ef4444; color: white; border-color: #ef4444; }
+
+  /* ===== COMPARISON PANEL ===== */
+  .comparison {
+    margin-top: 32px;
+    background: white;
+    border-radius: 8px;
+    border: 1px solid #e5e7eb;
+    padding: 20px 24px;
+  }
+  .comparison h2 {
+    font-size: 16px;
+    margin-bottom: 12px;
+    color: #1f2937;
+  }
+  .comparison table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .comparison th, .comparison td {
+    text-align: left;
+    padding: 8px 12px;
+    border-bottom: 1px solid #f3f4f6;
+  }
+  .comparison th {
+    background: #f9fafb;
+    font-weight: 500;
+    color: #6b7280;
+    font-size: 12px;
+  }
+  .comparison td:first-child {
+    font-weight: 500;
+    color: #1f2937;
+    width: 140px;
+  }
+  .star { color: #f59e0b; }
+
+  /* Mobile */
+  @media (max-width: 640px) {
+    .view-container { padding: 12px; }
+    .cal-day { min-height: 60px; padding: 4px; font-size: 11px; }
+    .controls { padding: 12px 16px; }
+    header { padding: 16px; }
+    .tabs { padding: 0 12px; }
+    .tab { padding: 12px 14px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>1onN日程調整 UI比較プロトタイプ</h1>
+  <p class="subtitle">OB回答者視点：人事が作成した候補枠に ○ / △ / × で回答する</p>
+</header>
+
+<div class="controls">
+  <div class="group">
+    <label>スケール:</label>
+    <select id="scale">
+      <option value="standard">標準（60日程：4週×平日×3枠）</option>
+      <option value="heavy">大量（180日程：12週×平日×3枠）</option>
+      <option value="extreme">極大（300日程：りそな銀行クラス想定）</option>
+    </select>
+  </div>
+  <button class="reset" id="reset-btn">回答をリセット</button>
+  <div class="progress">
+    回答済み: <strong id="answered-count">0</strong> / <strong id="total-count">60</strong>
+  </div>
+</div>
+
+<div class="legend">
+  <div class="legend-item"><span class="legend-dot dot-ok"></span>○ 参加可能</div>
+  <div class="legend-item"><span class="legend-dot dot-maybe"></span>△ 調整可能</div>
+  <div class="legend-item"><span class="legend-dot dot-ng"></span>× 不可</div>
+  <div class="legend-item"><span class="legend-dot dot-unanswered"></span>未回答</div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" data-tab="calendar">📅 カレンダー型</button>
+  <button class="tab" data-tab="grid">🔲 グリッド型（調整君風）</button>
+  <button class="tab" data-tab="list">📋 リスト型</button>
+</div>
+
+<div class="view-container">
+
+  <!-- CALENDAR VIEW -->
+  <div class="view active" id="view-calendar">
+    <div class="view-note">
+      <strong>カレンダー型</strong>：日付セルをタップすると、その日の時間枠が開きます。月の流れと忙しさが直感的に分かる反面、タップ数が増えがちです。
+    </div>
+    <div class="cal-wrapper">
+      <div class="cal-month-header" id="cal-month-title">2026年5月</div>
+      <div class="cal-grid" id="cal-grid"></div>
+    </div>
+  </div>
+
+  <!-- GRID VIEW -->
+  <div class="view" id="view-grid">
+    <div class="view-note">
+      <strong>グリッド型（調整君風）</strong>：日付×時間の二次元で全体把握。クリックで ○ → △ → × → 未回答 を切り替え。一覧性は最高だが、横スクロールやスマホでの操作感に課題。
+    </div>
+    <div class="grid-wrapper">
+      <table class="grid-table" id="grid-table"></table>
+    </div>
+  </div>
+
+  <!-- LIST VIEW -->
+  <div class="view" id="view-list">
+    <div class="view-note">
+      <strong>リスト型</strong>：上から順に答えるだけ。モバイル最適。「残り全部 ○」「残り全部 ×」のクイック操作で大量処理にも対応可。
+    </div>
+    <div class="list-quick-actions">
+      <button onclick="bulkAnswer('ok')">残りを全部 ○ にする</button>
+      <button onclick="bulkAnswer('ng')">残りを全部 × にする</button>
+    </div>
+    <div id="list-content"></div>
+  </div>
+
+  <!-- COMPARISON PANEL -->
+  <div class="comparison">
+    <h2>比較メモ</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>観点</th>
+          <th>カレンダー型</th>
+          <th>グリッド型</th>
+          <th>リスト型</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>一覧性</td>
+          <td><span class="star">★★★</span>☆☆ 月の文脈は分かる</td>
+          <td><span class="star">★★★★★</span> 全て一画面</td>
+          <td><span class="star">★★</span>☆☆☆ スクロール必須</td>
+        </tr>
+        <tr>
+          <td>操作の速さ</td>
+          <td><span class="star">★★</span>☆☆☆ 日付タップ→時間選択の2段階</td>
+          <td><span class="star">★★★★</span>☆ ワンタップで切り替え</td>
+          <td><span class="star">★★★★★</span> 上から順、一括操作可</td>
+        </tr>
+        <tr>
+          <td>スマホ適性</td>
+          <td><span class="star">★★★★</span>☆ モーダルで対応</td>
+          <td><span class="star">★★</span>☆☆☆ 横スクロール辛い</td>
+          <td><span class="star">★★★★★</span> 縦スクロールのみ</td>
+        </tr>
+        <tr>
+          <td>スケール耐性</td>
+          <td><span class="star">★★★</span>☆☆ 月送りで対応</td>
+          <td><span class="star">★★</span>☆☆☆ 300超で破綻</td>
+          <td><span class="star">★★★★</span>☆ 週折りたたみで対応</td>
+        </tr>
+        <tr>
+          <td>NG聞き型との相性</td>
+          <td><span class="star">★★★</span>☆☆ デフォ○、NG日だけタップ</td>
+          <td><span class="star">★★★★</span>☆ 一括○→NGだけ×にしやすい</td>
+          <td><span class="star">★★★★★</span> 「残り全部○」が秒で終わる</td>
+        </tr>
+        <tr>
+          <td>実装コスト</td>
+          <td><span class="star">★★</span>☆☆☆ 高（栢原さんが過去苦労）</td>
+          <td><span class="star">★★★</span>☆☆ 中</td>
+          <td><span class="star">★★★★★</span> 低</td>
+        </tr>
+      </tbody>
+    </table>
+    <p style="margin-top: 16px; font-size: 13px; color: #6b7280;">
+      <strong>議論ポイント:</strong> 「枠の絞り方」「回答の仕方」「確定の仕方」の3本柱のうち、回答の仕方の表層がこのプロトタイプ。<br>
+      実際は<strong>枠の数（標準60〜極大300）</strong>と<strong>OK聞き／NG聞きどっち主体か</strong>でベストな選択が変わる。
+    </p>
+  </div>
+
+</div>
+
+<!-- Modal for calendar -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-title" id="modal-title"></div>
+    <div id="modal-slots"></div>
+    <button class="modal-close" onclick="closeModal()">完了</button>
+  </div>
+</div>
+
+<script>
+// ====== DATA GENERATION ======
+const TIME_SLOTS = ['18:00-19:00', '19:00-20:00', '20:00-21:00'];
+const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+
+let answers = {}; // key: "YYYY-MM-DD_HH:MM", value: 'ok' | 'maybe' | 'ng' | undefined
+let allSlots = []; // [{date: Date, dateKey, dow, timeSlot, key}]
+
+function generateSlots(weeks) {
+  allSlots = [];
+  const start = new Date(2026, 4, 18); // 2026-05-18 (Monday)
+  for (let w = 0; w < weeks; w++) {
+    for (let d = 0; d < 5; d++) { // Mon-Fri
+      const date = new Date(start);
+      date.setDate(start.getDate() + w * 7 + d);
+      const dateKey = date.toISOString().slice(0, 10);
+      const dow = WEEKDAYS[date.getDay()];
+      for (const ts of TIME_SLOTS) {
+        allSlots.push({
+          date: new Date(date),
+          dateKey,
+          dow,
+          timeSlot: ts,
+          key: `${dateKey}_${ts}`
+        });
+      }
+    }
+  }
+}
+
+function setScale(scale) {
+  const map = { standard: 4, heavy: 12, extreme: 20 };
+  generateSlots(map[scale]);
+  answers = {};
+  document.getElementById('total-count').textContent = allSlots.length;
+  renderAll();
+}
+
+function renderAll() {
+  renderCalendar();
+  renderGrid();
+  renderList();
+  updateProgress();
+}
+
+function updateProgress() {
+  const count = Object.keys(answers).filter(k => answers[k]).length;
+  document.getElementById('answered-count').textContent = count;
+}
+
+function setAnswer(key, value) {
+  if (value) answers[key] = value;
+  else delete answers[key];
+  renderAll();
+}
+
+function cycleAnswer(key) {
+  const cur = answers[key];
+  const next = cur === 'ok' ? 'maybe' : cur === 'maybe' ? 'ng' : cur === 'ng' ? undefined : 'ok';
+  setAnswer(key, next);
+}
+
+function bulkAnswer(value) {
+  allSlots.forEach(s => {
+    if (!answers[s.key]) answers[s.key] = value;
+  });
+  renderAll();
+}
+
+// ====== CALENDAR VIEW ======
+function renderCalendar() {
+  const grid = document.getElementById('cal-grid');
+  grid.innerHTML = '';
+
+  if (allSlots.length === 0) return;
+  const firstDate = allSlots[0].date;
+  const lastDate = allSlots[allSlots.length - 1].date;
+
+  // Month title showing range
+  const fmt = d => `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+  document.getElementById('cal-month-title').textContent =
+    `${fmt(firstDate)} 〜 ${fmt(lastDate)}（候補日程: ${allSlots.length}枠）`;
+
+  // DOW headers
+  WEEKDAYS.forEach((d, i) => {
+    const el = document.createElement('div');
+    el.className = 'cal-dow';
+    if (i === 0) el.classList.add('sun');
+    if (i === 6) el.classList.add('sat');
+    el.textContent = d;
+    grid.appendChild(el);
+  });
+
+  // Calendar days - start from first Sunday of the start week
+  const calStart = new Date(firstDate);
+  calStart.setDate(calStart.getDate() - calStart.getDay());
+  const calEnd = new Date(lastDate);
+  calEnd.setDate(calEnd.getDate() + (6 - calEnd.getDay()));
+
+  const cur = new Date(calStart);
+  while (cur <= calEnd) {
+    const dateKey = cur.toISOString().slice(0, 10);
+    const daySlots = allSlots.filter(s => s.dateKey === dateKey);
+    const hasSlots = daySlots.length > 0;
+
+    const cell = document.createElement('div');
+    cell.className = 'cal-day';
+    if (!hasSlots) cell.classList.add('disabled');
+    else cell.classList.add('has-slots');
+
+    const dayNum = document.createElement('div');
+    dayNum.className = 'cal-day-num';
+    if (cur.getDay() === 0) dayNum.classList.add('sun');
+    if (cur.getDay() === 6) dayNum.classList.add('sat');
+    dayNum.textContent = cur.getDate();
+    cell.appendChild(dayNum);
+
+    if (hasSlots) {
+      const slotsDiv = document.createElement('div');
+      slotsDiv.className = 'cal-day-slots';
+      daySlots.forEach(s => {
+        const mini = document.createElement('div');
+        mini.className = 'cal-slot-mini';
+        const ans = answers[s.key];
+        if (ans) mini.classList.add(ans);
+        slotsDiv.appendChild(mini);
+      });
+      cell.appendChild(slotsDiv);
+      cell.onclick = () => openModal(dateKey);
+    }
+
+    grid.appendChild(cell);
+    cur.setDate(cur.getDate() + 1);
+  }
+}
+
+function openModal(dateKey) {
+  const slots = allSlots.filter(s => s.dateKey === dateKey);
+  if (slots.length === 0) return;
+  const date = slots[0].date;
+  document.getElementById('modal-title').textContent =
+    `${date.getMonth() + 1}月${date.getDate()}日（${slots[0].dow}）`;
+
+  const container = document.getElementById('modal-slots');
+  container.innerHTML = '';
+  slots.forEach(s => {
+    const row = document.createElement('div');
+    row.className = 'modal-slot';
+    row.innerHTML = `
+      <div class="modal-slot-time">${s.timeSlot}</div>
+      <div class="list-item-buttons">
+        <button class="${answers[s.key] === 'ok' ? 'active ok' : ''}" onclick="setAnswer('${s.key}', '${answers[s.key] === 'ok' ? '' : 'ok'}'); refreshModal('${dateKey}')">○</button>
+        <button class="${answers[s.key] === 'maybe' ? 'active maybe' : ''}" onclick="setAnswer('${s.key}', '${answers[s.key] === 'maybe' ? '' : 'maybe'}'); refreshModal('${dateKey}')">△</button>
+        <button class="${answers[s.key] === 'ng' ? 'active ng' : ''}" onclick="setAnswer('${s.key}', '${answers[s.key] === 'ng' ? '' : 'ng'}'); refreshModal('${dateKey}')">×</button>
+      </div>
+    `;
+    container.appendChild(row);
+  });
+  document.getElementById('modal').classList.add('active');
+}
+
+function refreshModal(dateKey) {
+  openModal(dateKey);
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('active');
+}
+
+// ====== GRID VIEW ======
+function renderGrid() {
+  const table = document.getElementById('grid-table');
+  table.innerHTML = '';
+
+  // Header
+  const thead = document.createElement('thead');
+  const trHead = document.createElement('tr');
+  trHead.innerHTML = '<th class="grid-date-cell">日付</th>' +
+    TIME_SLOTS.map(t => `<th>${t}</th>`).join('');
+  thead.appendChild(trHead);
+  table.appendChild(thead);
+
+  // Body - group by date
+  const dates = [...new Set(allSlots.map(s => s.dateKey))];
+  const tbody = document.createElement('tbody');
+  dates.forEach(dateKey => {
+    const daySlots = allSlots.filter(s => s.dateKey === dateKey);
+    const date = daySlots[0].date;
+    const dow = daySlots[0].dow;
+    const tr = document.createElement('tr');
+
+    const dateClass =
+      date.getDay() === 0 ? 'sun' : date.getDay() === 6 ? 'sat' : '';
+    const td = document.createElement('td');
+    td.className = `grid-date-cell ${dateClass}`;
+    td.textContent = `${date.getMonth() + 1}/${date.getDate()}（${dow}）`;
+    tr.appendChild(td);
+
+    TIME_SLOTS.forEach(ts => {
+      const slot = daySlots.find(s => s.timeSlot === ts);
+      const ans = answers[slot.key];
+      const cell = document.createElement('td');
+      const btn = document.createElement('button');
+      btn.className = `grid-cell-btn ${ans || ''}`;
+      btn.textContent = ans === 'ok' ? '○' : ans === 'maybe' ? '△' : ans === 'ng' ? '×' : '';
+      btn.onclick = () => cycleAnswer(slot.key);
+      cell.appendChild(btn);
+      tr.appendChild(cell);
+    });
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+}
+
+// ====== LIST VIEW ======
+function renderList() {
+  const container = document.getElementById('list-content');
+  container.innerHTML = '';
+
+  // Group by week
+  const weeks = {};
+  allSlots.forEach(s => {
+    const weekStart = new Date(s.date);
+    weekStart.setDate(weekStart.getDate() - weekStart.getDay() + 1); // Monday
+    const weekKey = weekStart.toISOString().slice(0, 10);
+    if (!weeks[weekKey]) weeks[weekKey] = { start: weekStart, slots: [] };
+    weeks[weekKey].slots.push(s);
+  });
+
+  Object.keys(weeks).sort().forEach((weekKey, idx) => {
+    const week = weeks[weekKey];
+    const weekEnd = new Date(week.start);
+    weekEnd.setDate(weekEnd.getDate() + 4); // Friday
+
+    const answered = week.slots.filter(s => answers[s.key]).length;
+    const total = week.slots.length;
+
+    const weekDiv = document.createElement('div');
+    weekDiv.className = 'list-week';
+
+    const header = document.createElement('div');
+    header.className = 'list-week-header';
+    header.innerHTML = `
+      <span>第${idx + 1}週（${week.start.getMonth() + 1}/${week.start.getDate()} 〜 ${weekEnd.getMonth() + 1}/${weekEnd.getDate()}）</span>
+      <span class="list-week-summary">${answered} / ${total} 回答済</span>
+    `;
+    weekDiv.appendChild(header);
+
+    week.slots.forEach(s => {
+      const item = document.createElement('div');
+      item.className = 'list-item';
+      const dateClass =
+        s.date.getDay() === 0 ? 'sun' : s.date.getDay() === 6 ? 'sat' : '';
+      const ans = answers[s.key];
+      item.innerHTML = `
+        <div class="list-item-date ${dateClass}">${s.date.getMonth() + 1}/${s.date.getDate()}（${s.dow}）</div>
+        <div class="list-item-time">${s.timeSlot}</div>
+        <div class="list-item-buttons">
+          <button class="${ans === 'ok' ? 'active ok' : ''}" data-key="${s.key}" data-val="ok">○</button>
+          <button class="${ans === 'maybe' ? 'active maybe' : ''}" data-key="${s.key}" data-val="maybe">△</button>
+          <button class="${ans === 'ng' ? 'active ng' : ''}" data-key="${s.key}" data-val="ng">×</button>
+        </div>
+      `;
+      item.querySelectorAll('button').forEach(btn => {
+        btn.onclick = () => {
+          const key = btn.dataset.key;
+          const val = btn.dataset.val;
+          setAnswer(key, answers[key] === val ? undefined : val);
+        };
+      });
+      weekDiv.appendChild(item);
+    });
+
+    container.appendChild(weekDiv);
+  });
+}
+
+// ====== TABS ======
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('view-' + tab.dataset.tab).classList.add('active');
+  };
+});
+
+// ====== CONTROLS ======
+document.getElementById('scale').onchange = (e) => setScale(e.target.value);
+document.getElementById('reset-btn').onclick = () => {
+  answers = {};
+  renderAll();
+};
+document.getElementById('modal').onclick = (e) => {
+  if (e.target.id === 'modal') closeModal();
+};
+
+// Init
+setScale('standard');
+</script>
+
+</body>
+</html>
